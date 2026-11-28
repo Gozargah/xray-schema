@@ -12,6 +12,19 @@ import vlessFlowDescription from "./vlessFlow.md?raw";
 import vlessLevelDescription from "./vlessLevel.md?raw";
 import vlessReverseDescription from "./vlessReverse.md?raw";
 import vlessReverseTagDescription from "./vlessReverseTag.md?raw";
+import multiplexDescription from "./multiplex.md?raw";
+import multiplexConcurrencyDescription from "./multiplexConcurrency.md?raw";
+
+const multiplex = z
+  .object({
+    concurrency: z.int().optional().meta({
+      markdownDescription: multiplexConcurrencyDescription,
+    }),
+  })
+  .optional()
+  .meta({
+    markdownDescription: multiplexDescription,
+  });
 
 const vlessSettings = z
   .object({
@@ -44,6 +57,7 @@ const vlessSettings = z
       .meta({
         markdownDescription: vlessReverseDescription,
       }),
+    multiplex,
   })
   .meta({
     markdownDescription: vlessSettingsDescription,

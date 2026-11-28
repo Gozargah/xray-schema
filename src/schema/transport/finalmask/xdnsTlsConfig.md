@@ -1,0 +1,1 @@
+Required for `https://`. It is a [TLSObject](https://xtls.github.io/en/config/transports/tls.html#tlsobject): the Client Hello is Chrome's unless `fingerprint` says otherwise, and `serverName` can differ from the URL's host, which stays the HTTP Host, e.g. for domain fronting.

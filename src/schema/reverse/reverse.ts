@@ -50,5 +50,5 @@ export const reverse = z
   .meta({
     markdownDescription: reverseDescription,
     deprecated: true,
-    deprecationMessage: `This feature has been deprecated. Please use the VLESS reverse proxy.`,
+    deprecationMessage: `The old top-level JSON \`reverse\` block causes a configuration loading error. Configure VLESS Reverse in the VLESS settings.`,
   });

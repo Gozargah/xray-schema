@@ -9,6 +9,19 @@ import vmessIdDescription from "./vmessId.md?raw";
 import vmessSecurityDescription from "./vmessSecurity.md?raw";
 import vmessLevelDescription from "./vmessLevel.md?raw";
 import vmessExperimentsDescription from "./vmessExperiments.md?raw";
+import multiplexDescription from "./multiplex.md?raw";
+import multiplexConcurrencyDescription from "../vless/multiplexConcurrency.md?raw";
+
+const multiplex = z
+  .object({
+    concurrency: z.int().optional().meta({
+      markdownDescription: multiplexConcurrencyDescription,
+    }),
+  })
+  .optional()
+  .meta({
+    markdownDescription: multiplexDescription,
+  });
 
 export const vmess = outboundSchemaBase
   .extend({
@@ -30,6 +43,7 @@ export const vmess = outboundSchemaBase
         level: z.int().default(0).optional().meta({
           markdownDescription: vmessLevelDescription,
         }),
+        multiplex,
         experiments: z
           .enum([
             "AuthenticatedLength",
