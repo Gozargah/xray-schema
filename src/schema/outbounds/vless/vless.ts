@@ -1,5 +1,6 @@
 import z from "zod";
 import { outboundSchemaBase } from "../baseOutbound/baseOutbound";
+import { multiplex } from "../multiplex/multiplex";
 import { portLikeSchema } from "../../inbounds/baseInbound/baseInbound";
 import { sniffingSchema } from "../../inbounds/sniffing/sniffing";
 import vlessDescription from "./vless.md?raw";
@@ -44,6 +45,7 @@ const vlessSettings = z
       .meta({
         markdownDescription: vlessReverseDescription,
       }),
+    multiplex: multiplex.optional(),
   })
   .meta({
     markdownDescription: vlessSettingsDescription,

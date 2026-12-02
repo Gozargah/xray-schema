@@ -1,3 +1,7 @@
+### DANGER
+
+The old top-level JSON `reverse` block causes a configuration loading error. Configure [VLESS Reverse](https://xtls.github.io/en/document/level-2/vless_reverse.html) in the VLESS settings. The previous format is documented below for older Xray versions.
+
 A reverse proxy can forward traffic from the server side to the client side, effectively performing reverse traffic forwarding.
 
 This reverse proxy is a general-purpose reverse proxy (it does not limit the proxy protocol type). The configuration is more complex. Do not confuse it with the VLESS simplified reverse configuration (refer to the relevant sections in the VLESS inbound/outbound documentation).

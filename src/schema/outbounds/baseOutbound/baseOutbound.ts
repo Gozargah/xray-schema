@@ -77,6 +77,7 @@ export const outboundSchemaBase = z.object({
     })
     .optional()
     .meta({
+      deprecated: true,
       markdownDescription: muxDescription,
     }),
 });

@@ -1,0 +1,1 @@
+With `alpn` set to `["h3"]` alone, DoH uses HTTP/3, set by `quicConfig`, a [quicParams](https://xtls.github.io/en/config/transports/finalmask.html#quicparams) that mimics Chrome by default; otherwise HTTP/2 over TLS.

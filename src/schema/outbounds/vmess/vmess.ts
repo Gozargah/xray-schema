@@ -1,5 +1,6 @@
 import z from "zod";
 import { outboundSchemaBase } from "../baseOutbound/baseOutbound";
+import { multiplex } from "../multiplex/multiplex";
 import { portLikeSchema } from "../../inbounds/baseInbound/baseInbound";
 import vmessDescription from "./vmess.md?raw";
 import vmessSettingsDescription from "./vmessSettings.md?raw";
@@ -30,6 +31,7 @@ export const vmess = outboundSchemaBase
         level: z.int().default(0).optional().meta({
           markdownDescription: vmessLevelDescription,
         }),
+        multiplex: multiplex.optional(),
         experiments: z
           .enum([
             "AuthenticatedLength",
