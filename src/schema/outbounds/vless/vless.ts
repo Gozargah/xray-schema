@@ -12,6 +12,8 @@ import vlessFlowDescription from "./vlessFlow.md?raw";
 import vlessLevelDescription from "./vlessLevel.md?raw";
 import vlessReverseDescription from "./vlessReverse.md?raw";
 import vlessReverseTagDescription from "./vlessReverseTag.md?raw";
+import multiplexDescription from "../multiplex/multiplex.md?raw";
+import { multiplexSchema } from "../multiplex/multiplex.ts";
 
 const vlessSettings = z
   .object({
@@ -44,6 +46,9 @@ const vlessSettings = z
       .meta({
         markdownDescription: vlessReverseDescription,
       }),
+    multiplex: multiplexSchema.optional().meta({
+      markdownDescription: multiplexDescription,
+    }),
   })
   .meta({
     markdownDescription: vlessSettingsDescription,

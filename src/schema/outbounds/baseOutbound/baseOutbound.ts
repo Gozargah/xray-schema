@@ -77,6 +77,8 @@ export const outboundSchemaBase = z.object({
     })
     .optional()
     .meta({
+      deprecated: true,
+      deprecationMessage: "Use `multiplex` in VLESS or VMess outbound settings instead.",
       markdownDescription: muxDescription,
     }),
 });
