@@ -1,1 +1,1 @@
-`resolvers`: used on the client side. Each entry configures a DNS resolver with `addrs` ([protocol://]host[:port], no defaults).
+`resolvers` (client): `udp://`, the default, and `tcp://` use port 53 by default; `https://` is DoH, with POST requests and no User-Agent. `worker` is the number of connections for `tcp://`, and of requests at once for `https://`.
