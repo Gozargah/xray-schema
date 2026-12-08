@@ -1,0 +1,350 @@
+name: Sync v2rayNG Links
+
+on:
+  schedule:
+    - cron: "30 6 * * *"
+  workflow_dispatch:
+    inputs:
+      full_audit:
+        description: "Ignore the tracked commit and audit every link source file"
+        type: boolean
+        default: false
+
+concurrency:
+  group: sync-with-v2rayng
+  cancel-in-progress: false
+
+env:
+  V2RAYNG_REPO: https://github.com/2dust/v2rayNG.git
+  V2RAYNG_REF: master
+  MAX_SYNC_FILES: "30"
+  V2RAYNG_PATHS: >-
+    V2rayNG/app/src/main/java/com/v2ray/ang/fmt
+    V2rayNG/app/src/main/java/com/v2ray/ang/util/Utils.kt
+    V2rayNG/app/src/main/java/com/v2ray/ang/util/HttpUtil.kt
+    V2rayNG/app/src/main/java/com/v2ray/ang/dto/entities/ProfileItem.kt
+    V2rayNG/app/src/main/java/com/v2ray/ang/dto/VmessQRCode.kt
+    V2rayNG/app/src/main/java/com/v2ray/ang/dto/V2rayConfig.kt
+    V2rayNG/app/src/main/java/com/v2ray/ang/extension
+    V2rayNG/app/src/main/java/com/v2ray/ang/enums/NetworkType.kt
+    V2rayNG/app/src/main/java/com/v2ray/ang/enums/EConfigType.kt
+    V2rayNG/app/src/main/java/com/v2ray/ang/AppConfig.kt
+    V2rayNG/app/src/main/java/com/v2ray/ang/handler/AngConfigManager.kt
+    V2rayNG/app/src/main/java/com/v2ray/ang/core/CoreOutboundBuilder.kt
+    V2rayNG/app/src/test/java/com/v2ray/ang/fmt
+    V2rayNG/app/src/test/java/com/v2ray/ang/UtilsTest.kt
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
+      issues: write
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - run: npm i -g corepack && corepack enable
+      - uses: actions/setup-node@v6
+        with:
+          cache: "pnpm"
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Clone v2rayNG
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none --sparse \
+            "$V2RAYNG_REPO" /tmp/v2rayng
+          cd /tmp/v2rayng
+          git checkout "$V2RAYNG_REF"
+          git sparse-checkout set \
+            V2rayNG/app/src/main/java/com/v2ray/ang \
+            V2rayNG/app/src/test/java/com/v2ray/ang
+
+      - name: Detect link changes
+        id: detect
+        env:
+          FORCE_AUDIT: ${{ inputs.full_audit }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+
+          TRACKING=".github/v2rayng-last-commit"
+          XRAY="/tmp/v2rayng"
+
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            OPEN=$(gh pr list --state open \
+              --search 'in:title "feat(link): sync with v2rayNG"' \
+              --json number --jq 'length' 2>/dev/null || true)
+            OPEN=${OPEN:-0}
+            if [ "$OPEN" -gt 0 ] 2>/dev/null; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "An open v2rayNG sync PR already exists; skipping this run."
+              exit 0
+            fi
+          fi
+
+          read -r -a PATHS <<< "$V2RAYNG_PATHS"
+
+          HEAD=$(git -C "$XRAY" rev-parse HEAD)
+          LAST=$(tr -d '[:space:]' < "$TRACKING" 2>/dev/null || true)
+
+          if [ "${FORCE_AUDIT:-false}" = "true" ]; then
+            LAST=""
+          fi
+
+          # A renamed upstream directory would silently narrow the diff filter;
+          # fall back to a full audit if any tracked path no longer exists.
+          if [ -n "$LAST" ]; then
+            for path in "${PATHS[@]}"; do
+              if [ -z "$(git -C "$XRAY" ls-tree -r --name-only "$HEAD" -- "$path" | head -n 1)" ]; then
+                echo "::warning::tracked path $path no longer exists at $HEAD; using a full audit"
+                LAST=""
+                break
+              fi
+            done
+          fi
+
+          if [ -n "$LAST" ] && ! git -C "$XRAY" cat-file -e "${LAST}^{commit}" 2>/dev/null; then
+            echo "::warning::tracked commit $LAST is not in the clone; fetching it"
+            git -C "$XRAY" fetch --filter=blob:none origin "$LAST" || true
+          fi
+
+          if [ -n "$LAST" ] && ! git -C "$XRAY" cat-file -e "${LAST}^{commit}" 2>/dev/null; then
+            echo "::warning::tracked commit $LAST is unavailable; using a full audit"
+            LAST=""
+          fi
+
+          if [ "$LAST" = "$HEAD" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Upstream links are unchanged."
+            exit 0
+          fi
+
+          if [ -n "$LAST" ]; then
+            MODE="sync"
+            git -C "$XRAY" diff --name-status "$LAST" "$HEAD" -- "${PATHS[@]}" \
+              > /tmp/v2rayng-changed-files.txt
+            git -C "$XRAY" diff --name-only "$LAST" "$HEAD" -- "${PATHS[@]}" \
+              > /tmp/v2rayng-changed.txt
+            git -C "$XRAY" diff "$LAST" "$HEAD" -- "${PATHS[@]}" \
+              > /tmp/v2rayng-link.diff
+            git -C "$XRAY" diff --stat "$LAST" "$HEAD" -- "${PATHS[@]}" \
+              > /tmp/v2rayng-link.stat
+            COMPARE="https://github.com/2dust/v2rayNG/compare/$LAST...$HEAD"
+          else
+            MODE="audit"
+            git -C "$XRAY" ls-tree -r --name-only "$HEAD" -- "${PATHS[@]}" \
+              | sed 's/^/SCOPE\t/' > /tmp/v2rayng-changed-files.txt
+            sed 's/^SCOPE\t//' /tmp/v2rayng-changed-files.txt > /tmp/v2rayng-changed.txt
+            : > /tmp/v2rayng-link.diff
+            : > /tmp/v2rayng-link.stat
+            COMPARE="https://github.com/2dust/v2rayNG/commit/$HEAD"
+          fi
+
+          FILE_COUNT=$(wc -l < /tmp/v2rayng-changed-files.txt | tr -d ' ')
+          if [ "$FILE_COUNT" = "0" ]; then
+            TRACKER_ONLY=true
+            echo "::warning::No in-scope files in this range; this run will only advance the tracker."
+          else
+            TRACKER_ONLY=false
+          fi
+
+          if [ "$MODE" = "sync" ] && [ "$FILE_COUNT" -gt "$MAX_SYNC_FILES" ]; then
+            echo "::error::Range has $FILE_COUNT in-scope files (max $MAX_SYNC_FILES). Run a manual catch-up and phase it."
+            exit 1
+          fi
+          if [ "$FILE_COUNT" -gt 20 ]; then
+            echo "::warning::Large range: $FILE_COUNT in-scope files."
+          fi
+
+          {
+            echo "# v2rayNG link sync context"
+            echo ""
+            echo "- HEAD: \`$HEAD\`"
+            echo "- LAST: \`$LAST\`"
+            echo "- MODE: \`$MODE\`"
+            echo "- COMPARE: $COMPARE"
+            echo "- FILE_COUNT: $FILE_COUNT"
+            echo "- TRACKER_ONLY: $TRACKER_ONLY"
+            echo ""
+            echo "## Changed files (status<TAB>path)"
+            echo '```'
+            cat /tmp/v2rayng-changed-files.txt
+            echo '```'
+          } > /tmp/v2rayng-sync-context.md
+
+          {
+            echo "skip=false"
+            echo "mode=$MODE"
+            echo "head=$HEAD"
+            echo "short=${HEAD:0:7}"
+            echo "last=$LAST"
+            echo "compare=$COMPARE"
+            echo "file_count=$FILE_COUNT"
+            echo "tracker_only=$TRACKER_ONLY"
+            echo "changed_files<<CHANGED_EOF"
+            cat /tmp/v2rayng-changed-files.txt
+            echo "CHANGED_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Summary
+        if: steps.detect.outputs.skip == 'false'
+        run: |
+          {
+            echo "### v2rayNG link sync"
+            echo ""
+            echo "- Mode: \`${{ steps.detect.outputs.mode }}\`"
+            echo "- Upstream: \`${{ steps.detect.outputs.head }}\`"
+            echo "- Tracked: \`${{ steps.detect.outputs.last || 'none (full audit)' }}\`"
+            echo "- Files in scope: ${{ steps.detect.outputs.file_count }}"
+            echo "- Tracker-only: ${{ steps.detect.outputs.tracker_only }}"
+            if [ -n "${{ steps.detect.outputs.compare }}" ]; then
+              echo "- Compare: ${{ steps.detect.outputs.compare }}"
+            fi
+            echo ""
+            echo "#### Files"
+            echo '```'
+            cat /tmp/v2rayng-changed-files.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check model
+        if: steps.detect.outputs.skip == 'false'
+        env:
+          OPENCODE_MODEL: ${{ vars.OPENCODE_MODEL }}
+        run: |
+          if [ -z "${OPENCODE_MODEL:-}" ]; then
+            echo "::error::vars.OPENCODE_MODEL is not set"
+            exit 1
+          fi
+
+      - name: Build prompt
+        if: steps.detect.outputs.skip == 'false'
+        id: prompt
+        run: |
+          set -euo pipefail
+          test -f .github/prompts/sync-v2rayng.md
+          {
+            echo "prompt<<PROMPT_EOF"
+            cat .github/prompts/sync-v2rayng.md
+            echo "PROMPT_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Record base commit
+        if: steps.detect.outputs.skip == 'false'
+        id: base
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Run OpenCode agent
+        if: steps.detect.outputs.skip == 'false'
+        uses: anomalyco/opencode/github@latest
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENCODE_PERMISSION: '{"external_directory":{"*":"allow"}}'
+        with:
+          model: ${{ vars.OPENCODE_MODEL }}
+          variant: high
+          share: false
+          prompt: ${{ steps.prompt.outputs.prompt }}
+
+      - name: Check agent output scope
+        if: steps.detect.outputs.skip == 'false'
+        env:
+          HEAD_SHA: ${{ steps.detect.outputs.head }}
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: |
+          set -euo pipefail
+
+          {
+            git diff --name-only --no-renames "$BASE_SHA" HEAD 2>/dev/null || true
+            git diff --name-only --no-renames 2>/dev/null || true
+            git diff --cached --name-only --no-renames 2>/dev/null || true
+            git ls-files --others --exclude-standard 2>/dev/null || true
+          } | sed '/^$/d' | sort -u > /tmp/v2rayng-touched.txt
+
+          if [ ! -s /tmp/v2rayng-touched.txt ]; then
+            if [ "$(tr -d '[:space:]' < .github/v2rayng-last-commit)" = "$HEAD_SHA" ]; then
+              echo "No file changes; the tracker already points at $HEAD_SHA."
+              exit 0
+            fi
+            echo "::error::The agent produced no changes and did not advance the tracker."
+            exit 1
+          fi
+
+          BAD=$(grep -Ev \
+            '^(src/link/|test/links/|package\.json$|tsdown\.config\.ts$|\.github/v2rayng-last-commit$|\.github/v2rayng-port\.md$)' \
+            /tmp/v2rayng-touched.txt || true)
+          if [ -n "$BAD" ]; then
+            echo "::error::Out-of-scope files were changed:"
+            echo "$BAD"
+            exit 1
+          fi
+
+          ACTUAL=$(tr -d '[:space:]' < .github/v2rayng-last-commit)
+          if [ "$ACTUAL" != "$HEAD_SHA" ]; then
+            echo "::error::.github/v2rayng-last-commit is $ACTUAL, expected $HEAD_SHA"
+            exit 1
+          fi
+
+          if git diff --name-only "$BASE_SHA" -- package.json | grep -q .; then
+            node --input-type=commonjs - "$BASE_SHA" <<'NODE'
+          const { execFileSync } = require("node:child_process");
+          const fs = require("node:fs");
+          const { isDeepStrictEqual } = require("node:util");
+          const base = process.argv[2];
+          const before = JSON.parse(execFileSync("git", ["show", `${base}:package.json`], { encoding: "utf8" }));
+          const after = JSON.parse(fs.readFileSync("package.json", "utf8"));
+          const skip = new Set(["exports"]);
+          for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+            if (skip.has(key)) continue;
+            if (!isDeepStrictEqual(before[key], after[key])) {
+              console.error(`package.json ${key} must not change in a link sync`);
+              process.exit(1);
+            }
+          }
+          const oldExports = before.exports || {};
+          const newExports = after.exports || {};
+          for (const key of new Set([...Object.keys(oldExports), ...Object.keys(newExports)])) {
+            if (key in oldExports && key in newExports) {
+              if (!isDeepStrictEqual(oldExports[key], newExports[key])) {
+                console.error(`existing export ${key} must not change`);
+                process.exit(1);
+              }
+            } else if (!key.startsWith("./link")) {
+              console.error(`only ./link exports may be added/removed (saw ${key})`);
+              process.exit(1);
+            }
+          }
+          NODE
+          fi
+
+          if git diff --name-only "$BASE_SHA" -- tsdown.config.ts | grep -q .; then
+            BAD_TSCONFIG=$(git diff --unified=0 "$BASE_SHA" -- tsdown.config.ts \
+              | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' | grep -v 'src/link/' || true)
+            if [ -n "$BAD_TSCONFIG" ]; then
+              echo "::error::tsdown.config.ts may only add/remove src/link entries:"
+              echo "$BAD_TSCONFIG"
+              exit 1
+            fi
+          fi
+
+          COMMITS=$(git rev-list --count "$BASE_SHA"..HEAD 2>/dev/null || echo 0)
+          if [ "$COMMITS" != "1" ]; then
+            echo "::warning::Expected one commit after the base, found $COMMITS"
+          fi
+
+          echo "Scope check passed (commits=$COMMITS). Changed paths:"
+          cat /tmp/v2rayng-touched.txt

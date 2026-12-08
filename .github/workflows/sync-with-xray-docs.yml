@@ -5,9 +5,14 @@ on:
     - cron: "0 6 * * *"
   workflow_dispatch:
 
+concurrency:
+  group: sync-with-xray-docs
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       id-token: write
       contents: write
@@ -19,6 +24,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+          submodules: true
 
       - run: npm i -g corepack && corepack enable
       - uses: actions/setup-node@v6
@@ -27,60 +33,142 @@ jobs:
           node-version: "24"
           package-manager-cache: false
 
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
       - name: Clone xray docs
         run: |
+          set -euo pipefail
           git clone --filter=blob:none --sparse \
             https://github.com/XTLS/Xray-docs-next.git /tmp/xray-docs
-          cd /tmp/xray-docs && git sparse-checkout set docs/en
+          cd /tmp/xray-docs
+          git sparse-checkout set docs/en
 
       - name: Detect doc changes
         id: detect
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
+          set -euo pipefail
+
           TRACKING=".github/xray-last-commit"
           XRAY="/tmp/xray-docs"
 
-          HEAD=$(git -C $XRAY rev-parse HEAD)
-          LAST=$(cat $TRACKING 2>/dev/null || echo "")
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            OPEN=$(gh pr list --state open \
+              --search 'in:title "feat(sync): update schemas for xray docs"' \
+              --json number --jq 'length' 2>/dev/null || echo 0)
+            if [ "${OPEN:-0}" -gt 0 ]; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "An open sync PR already exists; skipping this run."
+              exit 0
+            fi
+          fi
+
+          HEAD=$(git -C "$XRAY" rev-parse HEAD)
+          LAST=$(tr -d '[:space:]' < "$TRACKING" 2>/dev/null || true)
+
+          if [ -n "$LAST" ] && ! git -C "$XRAY" cat-file -e "${LAST}^{commit}" 2>/dev/null; then
+            echo "::warning::tracked commit $LAST is not in the clone; fetching it"
+            git -C "$XRAY" fetch --filter=blob:none origin "$LAST" || true
+          fi
+
+          if [ -n "$LAST" ] && ! git -C "$XRAY" cat-file -e "${LAST}^{commit}" 2>/dev/null; then
+            echo "::error::tracked commit $LAST is unavailable; refusing to advance the tracker"
+            exit 1
+          fi
 
           if [ "$LAST" = "$HEAD" ]; then
-            echo "skip=true" >> $GITHUB_OUTPUT
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Upstream docs are unchanged."
             exit 0
           fi
 
           if [ -n "$LAST" ]; then
-            CHANGED=$(git -C $XRAY diff --name-only $LAST $HEAD -- docs/en/)
-            git -C $XRAY diff $LAST $HEAD -- docs/en/ | head -c 28000 > /tmp/xray-diff.patch || true
+            git -C "$XRAY" diff --name-status "$LAST" "$HEAD" -- docs/en/ > /tmp/xray-changed-files.txt
+            git -C "$XRAY" diff "$LAST" "$HEAD" -- docs/en/ > /tmp/xray-diff.patch
+            COMPARE="https://github.com/XTLS/Xray-docs-next/compare/$LAST...$HEAD"
           else
-            CHANGED=$(git -C $XRAY show --name-only --format="" $HEAD -- docs/en/)
-            git -C $XRAY show $HEAD -- docs/en/ | head -c 28000 > /tmp/xray-diff.patch || true
+            git -C "$XRAY" show --first-parent --name-status --format="" "$HEAD" -- docs/en/ > /tmp/xray-changed-files.txt
+            git -C "$XRAY" show --first-parent "$HEAD" -- docs/en/ > /tmp/xray-diff.patch
+            COMPARE="https://github.com/XTLS/Xray-docs-next/commit/$HEAD"
           fi
 
-          DOC_FILES=$(echo "$CHANGED" | grep "\.md$" || true)
+          DOC_COUNT=$(grep -c '\.md$' /tmp/xray-changed-files.txt || true)
+          if [ -z "$DOC_COUNT" ]; then DOC_COUNT=0; fi
 
-          if [ -z "$DOC_FILES" ]; then
-            echo "skip=true" >> $GITHUB_OUTPUT
-            exit 0
-          fi
+          {
+            echo "# Xray docs sync context"
+            echo ""
+            echo "- HEAD: \`$HEAD\`"
+            echo "- LAST: \`$LAST\`"
+            echo "- COMPARE: $COMPARE"
+            echo "- DOC_COUNT: $DOC_COUNT"
+            echo ""
+            echo "## Changed files (status<TAB>path)"
+            echo '```'
+            cat /tmp/xray-changed-files.txt
+            echo '```'
+          } > /tmp/xray-sync-context.md
 
-          echo "$HEAD" > $TRACKING
-          echo "skip=false" >> $GITHUB_OUTPUT
-          echo "head=$HEAD" >> $GITHUB_OUTPUT
-          echo "last=$LAST" >> $GITHUB_OUTPUT
+          {
+            echo "skip=false"
+            echo "head=$HEAD"
+            echo "last=$LAST"
+            echo "compare=$COMPARE"
+            echo "doc_count=$DOC_COUNT"
+            echo "changed_files<<CHANGED_EOF"
+            cat /tmp/xray-changed-files.txt
+            echo "CHANGED_EOF"
+          } >> "$GITHUB_OUTPUT"
 
-          DOC_FILES_INLINE=$(echo "$DOC_FILES" | tr '\n' ' ')
-          echo "changed_files=$DOC_FILES_INLINE" >> $GITHUB_OUTPUT
-
-      - name: Debug prompt inputs
+      - name: Summary
         if: steps.detect.outputs.skip == 'false'
         run: |
-          echo "=== head ==="
-          echo "${{ steps.detect.outputs.head }}"
-          echo "=== last ==="
-          echo "${{ steps.detect.outputs.last }}"
-          echo "=== changed_files ==="
-          printf '%s' "${{ steps.detect.outputs.changed_files }}"
-          echo "=== diff file ==="
-          head -c 500 /tmp/xray-diff.patch
+          {
+            echo "### Xray docs sync"
+            echo ""
+            echo "- Upstream: \`${{ steps.detect.outputs.head }}\`"
+            echo "- Tracked: \`${{ steps.detect.outputs.last || 'none' }}\`"
+            echo "- Changed Markdown files: ${{ steps.detect.outputs.doc_count }}"
+            if [ -n "${{ steps.detect.outputs.compare }}" ]; then
+              echo "- Compare: ${{ steps.detect.outputs.compare }}"
+            fi
+            echo ""
+            echo "#### Files"
+            echo '```'
+            cat /tmp/xray-changed-files.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check model
+        if: steps.detect.outputs.skip == 'false'
+        env:
+          OPENCODE_MODEL: ${{ vars.OPENCODE_MODEL }}
+        run: |
+          if [ -z "${OPENCODE_MODEL:-}" ]; then
+            echo "::error::vars.OPENCODE_MODEL is not set"
+            exit 1
+          fi
+
+      - name: Build prompt
+        if: steps.detect.outputs.skip == 'false'
+        id: prompt
+        run: |
+          set -euo pipefail
+          test -f .github/prompts/sync-xray-docs.md
+          {
+            echo "prompt<<PROMPT_EOF"
+            cat .github/prompts/sync-xray-docs.md
+            echo "PROMPT_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Record base commit
+        if: steps.detect.outputs.skip == 'false'
+        id: base
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Run OpenCode agent
         if: steps.detect.outputs.skip == 'false'
@@ -91,87 +179,50 @@ jobs:
         with:
           model: ${{ vars.OPENCODE_MODEL }}
           variant: high
-          share: true
-          prompt: |
-            You are maintaining '@gozargah/xray-schema', a Zod v4 schema + Monaco documentation
-            library for the Xray proxy config format. Read 'AGENTS.md' first — it is the
-            authoritative guide for this project.
+          share: false
+          prompt: ${{ steps.prompt.outputs.prompt }}
 
-            ## Your task
+      - name: Check agent output scope
+        if: steps.detect.outputs.skip == 'false'
+        env:
+          HEAD_SHA: ${{ steps.detect.outputs.head }}
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: |
+          set -euo pipefail
 
-            The upstream Xray English documentation has changed.
-            Xray docs commit: '${{ steps.detect.outputs.head }}'
+          {
+            git diff --name-only --no-renames "$BASE_SHA" HEAD 2>/dev/null || true
+            git diff --name-only --no-renames 2>/dev/null || true
+            git diff --cached --name-only --no-renames 2>/dev/null || true
+            git ls-files --others --exclude-standard 2>/dev/null || true
+          } | sed '/^$/d' | sort -u > /tmp/xray-touched.txt
 
-            Changed files:
-            ${{ steps.detect.outputs.changed_files }}
+          if [ ! -s /tmp/xray-touched.txt ]; then
+            if [ "$(tr -d '[:space:]' < .github/xray-last-commit)" = "$HEAD_SHA" ]; then
+              echo "No file changes; the tracker already points at $HEAD_SHA."
+              exit 0
+            fi
+            echo "::error::The agent produced no changes and did not advance the tracker."
+            exit 1
+          fi
 
-            ## Diff
-              The diff is saved at '/tmp/xray-diff.patch'. Read it with your file tool before proceeding.
+          BAD=$(grep -Ev '^(src/schema/|src/schema\.ts$|\.github/xray-last-commit$)' /tmp/xray-touched.txt || true)
+          if [ -n "$BAD" ]; then
+            echo "::error::Out-of-scope files were changed:"
+            echo "$BAD"
+            exit 1
+          fi
 
+          ACTUAL=$(tr -d '[:space:]' < .github/xray-last-commit)
+          if [ "$ACTUAL" != "$HEAD_SHA" ]; then
+            echo "::error::.github/xray-last-commit is $ACTUAL, expected $HEAD_SHA"
+            exit 1
+          fi
 
-            ## Steps to follow
+          COMMITS=$(git rev-list --count "$BASE_SHA"..HEAD 2>/dev/null || echo 0)
+          if [ "$COMMITS" != "1" ]; then
+            echo "::warning::Expected one commit after the base, found $COMMITS"
+          fi
 
-            1. Read 'AGENTS.md' in full.
-            2. Read the diff above carefully.
-            3. Find the corresponding schema and markdown fragments under 'src/' for each
-               changed doc file. The file structure mirrors the Xray config layout:
-               'src/transport/', 'src/inbound/', 'src/outbound/', etc.
-            4. Apply changes. Every relevant change has two parts:
-
-               **Schema changes (Zod)**
-               - New field → add to the Zod object with '.optional()' if not required
-               - Removed/deprecated field → keep, add 'deprecated: true' in the zod schema .meta fn, add '.optional()'
-               - New enum value → add to 'z.enum()'
-               - New protocol/transport → create new schema file following existing patterns
-
-               **Markdown fragment changes**
-               - Changed field description → update the corresponding '.md' file in 'src/'
-               - New field → create a new '.md' file next to the schema, import with '?raw',
-                 attach to 'markdownDescription' on the Zod node
-               - Content must match the official doc 1:1 in meaning and ordering
-               - All links must be absolute: 'https://xtls.github.io/...'
-               - No JSON examples in markdown fragments
-               - Preserve '### DANGER', '### WARNING', '### TIP', '### NOTE' headings as-is
-               - Strip VuePress-only UI/navigation elements
-               - Append documentation footer only on object-level docs with a dedicated page
-
-            ## Only modify files under 'src/' and '.github/xray-last-commit'
-
-            Do not create or modify any other files. Do not create patch files, log files,
-            or any temporary files. The only files you should touch are:
-            - Zod schema '.ts' files under 'src/'
-            - Markdown fragment '.md' files under 'src/'
-            - '.github/xray-last-commit' (already updated — just make sure it is committed)
-
-            ## Skip condition
-
-            If the diff contains only typos, rephrasing, formatting, broken link fixes, or
-            navigation changes with no effect on field names, types, defaults, or descriptions
-            → commit only '.github/xray-last-commit' with message
-            'chore: track xray docs (no schema changes needed)' and do NOT open a PR.
-
-            ## Tooling
-            use pnpm
-            run `pnpm fmt` before committing to format the code
-
-            ## PR format
-
-            Title: 'feat(sync): update schemas for xray docs (${{ steps.detect.outputs.head }})'
-
-            Body must include:
-
-            **Overview**
-            Link to the full diff on the upstream repo:
-            https://github.com/XTLS/Xray-docs-next/compare/${{ steps.detect.outputs.last }}...${{ steps.detect.outputs.head }}
-
-            **Changed docs**
-            For each changed upstream file, list it as a link to that file at the new commit:
-            - ['docs/en/config/routing.md'](https://github.com/XTLS/Xray-docs-next/blob/${{ steps.detect.outputs.head }}/docs/en/config/routing.md)
-
-            **Schema changes**
-            For each 'src/' file you modified or created, explain what changed and why,
-            referencing which upstream doc change triggered it.
-
-            **Skip condition**
-            If skipping, still link to the upstream compare URL in the commit message body
-            so the change is traceable.
+          echo "Scope check passed (commits=$COMMITS). Changed paths:"
+          cat /tmp/xray-touched.txt
