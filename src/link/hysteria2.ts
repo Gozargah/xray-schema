@@ -45,7 +45,8 @@ export function parseHysteria2(link: string): Outbound {
   if (!password) throw new Error("Hysteria2 link is missing password (username)");
 
   const address = url.hostname;
-  const port = Number(url.port);
+  // v2rayNG falls back to 443 when the URI omits the port.
+  const port = url.port ? Number(url.port) : 443;
   if (!address) throw new Error("Hysteria2 link is missing server address");
   if (!port) throw new Error("Hysteria2 link is missing server port");
 

@@ -60,12 +60,14 @@ describe("hysteria2 field extraction", () => {
     expect(salamander.settings.password).toBe("mySecret");
   });
 
-  it("maps mport/mportHopInt to finalmask.quicParams.udpHop", () => {
+  it("maps mport/mportHopInt to finalmask.udp udphop", () => {
     const ob: any = parseHysteria2(
       "hysteria2://pass@example.com:443?sni=example.com&mport=2000-5000&mportHopInt=30#Hop",
     );
-    expect(ob.streamSettings.finalmask?.quicParams?.udpHop?.ports).toBe("2000-5000");
-    expect(ob.streamSettings.finalmask?.quicParams?.udpHop?.interval).toBe("30");
+    const hop = ob.streamSettings.finalmask?.udp?.find((e: any) => e?.type === "udphop");
+    expect(hop?.settings.mode).toBe("intervallocal,intervalremote");
+    expect(hop?.settings.remotePorts).toBe("2000-5000");
+    expect(hop?.settings.interval).toBe("30");
   });
 
   it("maps pinSHA256 to tlsSettings.pinnedPeerCertSha256", () => {
@@ -97,9 +99,54 @@ describe("hysteria2 field extraction", () => {
     const ob: any = parseHysteria2(
       "hysteria2://pass@example.com:443?sni=example.com&mport=1000-2000&mportHopInt=3#Hop",
     );
-    const interval = ob.streamSettings.finalmask?.quicParams?.udpHop?.interval;
+    const hop = ob.streamSettings.finalmask?.udp?.find((e: any) => e?.type === "udphop");
     // Single int < 5 defaults to 30 (v2rayNG behavior)
-    expect(interval).toBe(30);
+    expect(hop?.settings.interval).toBe(30);
+  });
+
+  it("defaults the port to 443 when the link omits it", () => {
+    for (const link of ["hysteria2://test@example.com/", "hy2://test@example.com/"]) {
+      const ob: any = parseHysteria2(link);
+      expect(ob.settings.port).toBe(443);
+    }
+  });
+
+  it("preserves explicit ports, including 443 and 8443", () => {
+    for (const port of [443, 8443, 65535]) {
+      const ob: any = parseHysteria2(`hysteria2://test@example.com:${port}/`);
+      expect(ob.settings.port).toBe(port);
+    }
+  });
+
+  it("maps gecko obfs with default packet size to salamander.packetSize", () => {
+    const ob: any = parseHysteria2(
+      "hy2://test@example.com:443/?obfs=gecko&obfs-password=secret",
+    );
+    const salamander = ob.streamSettings.finalmask?.udp?.find(
+      (e: any) => e?.type === "salamander",
+    );
+    expect(salamander?.settings.password).toBe("secret");
+    expect(salamander?.settings.packetSize).toBe("512-1200");
+  });
+
+  it("preserves custom gecko packet sizes", () => {
+    const ob: any = parseHysteria2(
+      "hy2://test@example.com:443/?obfs=gecko&obfs-password=secret&minPacketSize=600&maxPacketSize=1300",
+    );
+    const salamander = ob.streamSettings.finalmask?.udp?.find(
+      (e: any) => e?.type === "salamander",
+    );
+    expect(salamander?.settings.packetSize).toBe("600-1300");
+  });
+
+  it("salamander obfs does not set a packet size", () => {
+    const ob: any = parseHysteria2(
+      "hy2://test@example.com:443/?obfs=salamander&obfs-password=secret",
+    );
+    const salamander = ob.streamSettings.finalmask?.udp?.find(
+      (e: any) => e?.type === "salamander",
+    );
+    expect(salamander?.settings.packetSize).toBeUndefined();
   });
 });
 
@@ -116,6 +163,31 @@ describe("hysteria2 round-trip", () => {
       ob.streamSettings?.hysteriaSettings?.auth,
     );
     expect(ob2.tag).toBe(ob.tag);
+  });
+
+  it("preserves gecko obfs and packet size across generate/parse", () => {
+    const link =
+      "hy2://test@example.com:443/?obfs=gecko&obfs-password=secret&minPacketSize=600&maxPacketSize=1300";
+    const ob: any = parseHysteria2(link);
+    const regen = generateHysteria2(ob);
+    const ob2: any = parseHysteria2(regen);
+
+    const salamander = ob2.streamSettings?.finalmask?.udp?.find(
+      (e: any) => e?.type === "salamander",
+    );
+    expect(salamander?.settings.password).toBe("secret");
+    expect(salamander?.settings.packetSize).toBe("600-1300");
+  });
+
+  it("preserves port hopping across generate/parse", () => {
+    const link = "hy2://test@example.com:443/?mport=2000-5000&mportHopInt=30";
+    const ob: any = parseHysteria2(link);
+    const regen = generateHysteria2(ob);
+    const ob2: any = parseHysteria2(regen);
+
+    const hop = ob2.streamSettings?.finalmask?.udp?.find((e: any) => e?.type === "udphop");
+    expect(hop?.settings.remotePorts).toBe("2000-5000");
+    expect(hop?.settings.interval).toBe("30");
   });
 });
 
