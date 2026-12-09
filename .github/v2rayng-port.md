@@ -45,6 +45,10 @@ not re-ported.
 
 ## Porting contract
 
+The source map below is descriptive, not a scope gate. If upstream adds a link
+protocol that Xray supports, the sync adds it and updates this table; a “not
+ported” row is not a permanent exclusion.
+
 Port **wire behavior**, not Kotlin structure:
 
 - Query parameter names and aliases (`insecure` / `allowInsecure` / `allow_insecure`, `pinSHA256` / `pcs`, …)
