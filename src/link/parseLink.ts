@@ -48,7 +48,11 @@ export async function parseLink(link: string): Promise<Outbound> {
     const { parseWireguard } = await import("./wireguard.ts");
     return parseWireguard(link);
   }
-  if (lower.startsWith("hysteria2://") || lower.startsWith("hy2://")) {
+  if (
+    lower.startsWith("hysteria2://") ||
+    lower.startsWith("hy2://") ||
+    lower.startsWith("hysteria://")
+  ) {
     const { parseHysteria2 } = await import("./hysteria2.ts");
     return parseHysteria2(link);
   }

@@ -5,8 +5,11 @@
  *   hysteria2://{password}@{host}:{port}?sni=...&obfs-password=...&mport=...
  *     &mportHopInt=...&pinSHA256=...&insecure=...#{remarks}
  *   hy2://  (alias)
+ *   hysteria://  (legacy alias; same v2 field set)
  *
  * Hysteria2 always forces network=hysteria, security=tls, alpn=h3.
+ * Xray's hysteria outbound is version 2 only, so hysteria:// is accepted as a
+ * compatibility alias; Hysteria v1-only parameters are not mapped.
  * The auth password lives in streamSettings.hysteriaSettings.auth (not settings).
  *
  * All field mappings are defined in `linkMap.ts` → `protocolMap.hysteria2`.
@@ -37,8 +40,8 @@ const proto = protocolMap.hysteria2!;
  * ------------------------------------------------------------------ */
 
 export function parseHysteria2(link: string): Outbound {
-  // hy2:// alias → swap scheme for uniform handling
-  const normLink = link.replace(/^hy2:/i, "hysteria2:");
+  // hy2:// and legacy hysteria:// aliases → swap scheme for uniform handling
+  const normLink = link.replace(/^hy2:/i, "hysteria2:").replace(/^hysteria:\/\//i, "hysteria2://");
   const url = new URL(fixUrl(normLink));
 
   const password = decodeComponent(url.username);
