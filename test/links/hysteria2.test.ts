@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { parseHysteria2, generateHysteria2 } from "../../src/link/hysteria2.ts";
+import { parseLink } from "../../src/link/parseLink.ts";
 import { xraySchema } from "../../src/schema.ts";
 
 const links = [
@@ -17,6 +18,8 @@ const links = [
   "hysteria2://pass@example.com:443?sni=example.com&fp=chrome#FP",
   // hy2:// alias
   "hy2://pass@example.com:443?sni=example.com#Alias",
+  // Legacy hysteria:// alias (same v2 field set)
+  "hysteria://pass@example.com:443?sni=example.com#Legacy",
   // Full link with obfs + port hopping
   "hysteria2://pass@example.com:443?sni=example.com&obfs-password=secret&mport=3000-4000&mportHopInt=15#Full",
 ];
@@ -88,6 +91,18 @@ describe("hysteria2 field extraction", () => {
     const ob: any = parseHysteria2("hy2://pass@example.com:443?sni=example.com#Alias");
     expect(ob.settings.address).toBe("example.com");
     expect(ob.streamSettings.hysteriaSettings.auth).toBe("pass");
+  });
+
+  it("accepts hysteria:// as a legacy alias", () => {
+    const ob: any = parseHysteria2("hysteria://pass@example.com:443?sni=example.com#Legacy");
+    expect(ob.settings.address).toBe("example.com");
+    expect(ob.streamSettings.hysteriaSettings.auth).toBe("pass");
+    expect(ob.tag).toBe("Legacy");
+  });
+
+  it("dispatches hysteria:// through parseLink", async () => {
+    const ob: any = await parseLink("hysteria://pass@example.com:443#Legacy");
+    expect(ob.protocol).toBe("hysteria");
   });
 
   it("extracts remarks from fragment", () => {
