@@ -45,6 +45,7 @@ export default defineConfig((inlineConfig) => {
         "src/link/socks.ts",
         "src/link/wireguard.ts",
         "src/link/hysteria2.ts",
+        "src/link/masque.ts",
       ],
       platform: "neutral",
       outDir: "dist",

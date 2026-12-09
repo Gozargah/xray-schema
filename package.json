@@ -50,6 +50,10 @@
       "types": "./dist/link/hysteria2.d.ts",
       "default": "./dist/link/hysteria2.js"
     },
+    "./link/masque": {
+      "types": "./dist/link/masque.d.ts",
+      "default": "./dist/link/masque.js"
+    },
     "./link.wasm": {
       "default": "./dist/link.wasm"
     },

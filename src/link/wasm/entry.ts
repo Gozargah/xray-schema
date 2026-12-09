@@ -19,6 +19,7 @@
 import type { InboundLike } from "../inboundLike.ts";
 
 import { generateHysteria2, parseHysteria2 } from "../hysteria2.ts";
+import { generateMasque, parseMasque } from "../masque.ts";
 import { generateShadowsocks, parseShadowsocks } from "../shadowsocks.ts";
 import { generateSocks, parseSocks } from "../socks.ts";
 import { generateTrojan, parseTrojan } from "../trojan.ts";
@@ -53,8 +54,14 @@ export function parseLink(link: string): string {
       data = parseSocks(link);
     } else if (lower.startsWith("wireguard://")) {
       data = parseWireguard(link);
-    } else if (lower.startsWith("hysteria2://") || lower.startsWith("hy2://")) {
+    } else if (
+      lower.startsWith("hysteria2://") ||
+      lower.startsWith("hy2://") ||
+      lower.startsWith("hysteria://")
+    ) {
       data = parseHysteria2(link);
+    } else if (lower.startsWith("masque://")) {
+      data = parseMasque(link);
     } else {
       throw new Error(`Unsupported link protocol: ${link.slice(0, 30)}...`);
     }
@@ -93,6 +100,9 @@ export function generateLink(json: string): string {
         break;
       case "hysteria":
         link = generateHysteria2(data);
+        break;
+      case "masque":
+        link = generateMasque(data);
         break;
       default:
         throw new Error(`Cannot generate link for protocol: ${String(data.protocol)}`);

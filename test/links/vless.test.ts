@@ -25,3 +25,35 @@ describe("vless zod validation", () => {
     });
   }
 });
+
+describe("vless query parsing", () => {
+  it("keeps unencoded equals signs inside query values", () => {
+    const ob: any = parseVless(
+      "vless://id@example.com:443?type=ws&path=/ws?ed=2048&ech=AEX+/AEE==&security=tls#Name",
+    );
+    expect(ob.streamSettings.wsSettings.path).toBe("/ws?ed=2048");
+    expect(ob.streamSettings.tlsSettings.echConfigList).toBe("AEX+/AEE==");
+  });
+
+  it("skips valueless pairs and tolerates a trailing ampersand", () => {
+    const ob: any = parseVless(
+      "vless://id@example.com:443?security=tls&&flag&type=ws&path=%2Fws&#name",
+    );
+    expect(ob.streamSettings.network).toBe("ws");
+    expect(ob.streamSettings.tlsSettings).toBeDefined();
+    expect(ob.streamSettings.wsSettings.path).toBe("/ws");
+    expect(ob.tag).toBe("name");
+  });
+});
+
+describe("vless xdrive transport", () => {
+  it("maps type=xdrive to streamSettings.network", () => {
+    const ob: any = parseVless(
+      "vless://id@example.com:443?type=xdrive&security=tls&sni=example.com#X",
+    );
+    expect(ob.streamSettings.network).toBe("xdrive");
+    expect(ob.streamSettings.method).toBe("xdrive");
+    const res = xraySchema.safeParse({ outbounds: [ob] });
+    expect(res.success, res.success ? "" : JSON.stringify(res.error.issues, null, 2)).toBe(true);
+  });
+});

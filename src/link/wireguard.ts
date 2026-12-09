@@ -38,6 +38,7 @@ interface WireguardSettings {
   address?: string[];
   mtu?: number;
   reserved?: number[];
+  remoteDNS?: string[];
 }
 
 const DEFAULT_ADDRESS = "172.16.0.2/32";
@@ -96,6 +97,24 @@ export function parseWireguard(link: string): Outbound {
     outbound.settings.peers[0].preSharedKey = q["presharedkey"];
   }
 
+  // Optional: remote DNS servers (comma-separated)
+  if (q["dns"]) {
+    outbound.settings.remoteDNS = q["dns"]
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  // Optional: FinalMask JSON, applied to streamSettings like v2rayNG.
+  const fm = q["fm"] || q["finalmask"] || q["finalMask"];
+  if (fm) {
+    try {
+      outbound.streamSettings = { finalmask: JSON.parse(fm) };
+    } catch {
+      // Invalid FinalMask JSON is ignored.
+    }
+  }
+
   const remarks = decodeComponent(url.hash.slice(1));
   if (remarks) outbound.tag = remarks;
 
@@ -144,6 +163,12 @@ export function generateWireguard(inbound: InboundLike): string {
   }
   if (peer.preSharedKey) {
     q["presharedkey"] = peer.preSharedKey;
+  }
+  if (Array.isArray(settings.remoteDNS) && settings.remoteDNS.length) {
+    q["dns"] = settings.remoteDNS.join(",");
+  }
+  if (inbound.streamSettings?.finalmask) {
+    q["fm"] = JSON.stringify(inbound.streamSettings.finalmask);
   }
 
   const userInfo = encodeComponent(secretKey);

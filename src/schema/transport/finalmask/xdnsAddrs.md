@@ -1,1 +1,1 @@
-Resolver addresses, for example `udp://127.0.0.1:53`. Format is [protocol://]host[:port], no defaults.
+Resolver addresses. Format is [protocol://]host[:port], no defaults. `udp://`, the default, and `tcp://` use port 53 by default; `https://` is DoH, with POST requests and no User-Agent.

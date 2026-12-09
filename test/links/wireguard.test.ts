@@ -15,6 +15,8 @@ const links = [
   "wireguard://sk@example.com:51820?publickey=pk&mtu=1280&reserved=128,64,32#Custom",
   // Multi-address
   "wireguard://sk@example.com:51820?publickey=pk&address=10.0.0.1%2F32,10.0.0.2%2F32#MultiAddr",
+  // Remote DNS servers
+  "wireguard://sk@example.com:51820?publickey=pk&dns=1.1.1.1,8.8.8.8#DNS",
 ];
 
 describe("wireguard parse + zod validation", () => {
@@ -83,6 +85,21 @@ describe("wireguard field extraction", () => {
     const ob: any = parseWireguard("wireguard://sk@example.com:51820?publickey=pk#MyServer");
     expect(ob.tag).toBe("MyServer");
   });
+
+  it("maps the dns query param to settings.remoteDNS", () => {
+    const ob: any = parseWireguard(
+      "wireguard://sk@example.com:51820?publickey=pk&dns=1.1.1.1,8.8.8.8#DNS",
+    );
+    expect(ob.settings.remoteDNS).toEqual(["1.1.1.1", "8.8.8.8"]);
+  });
+
+  it("maps the fm query param to streamSettings.finalmask", () => {
+    const fm = encodeURIComponent(JSON.stringify({ udp: [{ type: "salamander" }] }));
+    const ob: any = parseWireguard(
+      `wireguard://sk@example.com:51820?publickey=pk&fm=${fm}#FM`,
+    );
+    expect(ob.streamSettings.finalmask).toEqual({ udp: [{ type: "salamander" }] });
+  });
 });
 
 describe("wireguard round-trip", () => {
@@ -98,6 +115,22 @@ describe("wireguard round-trip", () => {
     expect(ob2.settings.mtu).toBe(ob.settings.mtu);
     expect(ob2.settings.reserved).toEqual(ob.settings.reserved);
     expect(ob2.tag).toBe(ob.tag);
+  });
+
+  it("serializes dns and finalmask", () => {
+    const ob: any = parseWireguard(
+      "wireguard://sk@example.com:51820?publickey=pk&dns=1.1.1.1,8.8.8.8#DNS",
+    );
+    const regen = generateWireguard(ob);
+    expect(regen).toContain("dns=1.1.1.1%2C8.8.8.8");
+
+    const fm = encodeURIComponent(JSON.stringify({ udp: [{ type: "salamander" }] }));
+    const withFm: any = parseWireguard(
+      `wireguard://sk@example.com:51820?publickey=pk&fm=${fm}#FM`,
+    );
+    const regenFm = generateWireguard(withFm);
+    const ob2: any = parseWireguard(regenFm);
+    expect(ob2.streamSettings.finalmask).toEqual({ udp: [{ type: "salamander" }] });
   });
 });
 
