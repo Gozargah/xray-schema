@@ -52,6 +52,10 @@ export async function parseLink(link: string): Promise<Outbound> {
     const { parseHysteria2 } = await import("./hysteria2.ts");
     return parseHysteria2(link);
   }
+  if (lower.startsWith("masque://")) {
+    const { parseMasque } = await import("./masque.ts");
+    return parseMasque(link);
+  }
 
   throw new Error(`Unsupported link protocol: ${link.slice(0, 30)}...`);
 }

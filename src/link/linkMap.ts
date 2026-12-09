@@ -211,6 +211,19 @@ export const transportMap: Record<string, FieldsNode> = {
     network: "xdrive",
     settingsKey: "xdriveSettings",
   },
+  masque: {
+    network: "masque",
+    settingsKey: "masqueSettings",
+    fields: {
+      host: "host",
+      path: "path",
+      headers: { path: "headers", parse: parseJSON, serialize: stringifyJSON },
+      user: "user",
+      pass: "pass",
+      publickey: "warp.publicKey",
+      address: { path: "warp.address", parse: splitComma, serialize: joinComma },
+    },
+  },
 
   /* Complex: tcp — header.request nesting */
   tcp: {
@@ -537,6 +550,10 @@ export const protocolMap: Record<string, ProtocolNode> = {
     protocolName: "hysteria",
     credential: { from: "username", to: "streamSettings.hysteriaSettings.auth" },
     forced: { type: "hysteria", security: "tls", alpn: "h3" },
+  },
+  masque: {
+    scheme: "masque",
+    forced: { type: "masque", security: "tls" },
   },
   shadowsocks: {
     scheme: "ss",

@@ -54,19 +54,19 @@ If an in-scope change needs a forbidden file, skip only that change, do not edit
 
 ## Decision table
 
-| Upstream change                                                                     | Action                                                                                                                                                    |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Query parameter added/renamed                                                       | Map it in `src/link/linkMap.ts`; keep old alias parsing when upstream still accepts it                                                                    |
-| Default or fallback changed                                                         | Update the mapping/parser and add a regression test                                                                                                       |
-| Protocol added that Xray supports **and `.github/v2rayng-port.md` lists as ported** | Add `src/link/<protocol>.ts`, a `protocolMap` entry, dispatch in `parseLink.ts`/`generateLink.ts`, `package.json` exports, and `tsdown.config.ts` entries |
-| Protocol added that Xray does not support, or that the port map says is not ported  | No-op; list under **Not ported**. `MasqueFmt.kt` is currently in this group until the port map changes.                                                   |
-| URI/Base64/encoding rule changed                                                    | Update `src/link/base.ts` and add a conformance test                                                                                                      |
-| Network transport or TLS/REALITY field changed                                      | Update `transportMap`/`securityMap` in `src/link/linkMap.ts`                                                                                              |
-| VMess legacy JSON field changed                                                     | Update `src/link/vmess.ts`                                                                                                                                |
-| Upstream JUnit vector added in `app/src/test/java/com/v2ray/ang/fmt/`               | Port the applicable assertions to `test/links/<protocol>.test.ts`                                                                                         |
-| `V2rayNFmt`, `CustomFmt`, `CustomOutboundFmt`, WireGuard `.conf` import             | Out of scope; no-op                                                                                                                                       |
-| Storage, subscription, UI, routing, Android, formatting, comments                   | Out of scope; no-op                                                                                                                                       |
-| Ambiguous or conflicts with the Xray schema                                         | No-op; list under **Needs human review** with the exact quote                                                                                             |
+| Upstream change                                                         | Action                                                                                                                                                    |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Query parameter added/renamed                                           | Map it in `src/link/linkMap.ts`; keep old alias parsing when upstream still accepts it                                                                    |
+| Default or fallback changed                                             | Update the mapping/parser and add a regression test                                                                                                       |
+| Protocol added that Xray supports                                       | Add `src/link/<protocol>.ts`, a `protocolMap` entry, dispatch in `parseLink.ts`/`generateLink.ts`, `package.json` exports, and `tsdown.config.ts` entries |
+| Protocol added that Xray does not support                               | No-op; list under **Not ported**                                                                                                                          |
+| URI/Base64/encoding rule changed                                        | Update `src/link/base.ts` and add a conformance test                                                                                                      |
+| Network transport or TLS/REALITY field changed                          | Update `transportMap`/`securityMap` in `src/link/linkMap.ts`                                                                                              |
+| VMess legacy JSON field changed                                         | Update `src/link/vmess.ts`                                                                                                                                |
+| Upstream JUnit vector added in `app/src/test/java/com/v2ray/ang/fmt/`   | Port the applicable assertions to `test/links/<protocol>.test.ts`                                                                                         |
+| `V2rayNFmt`, `CustomFmt`, `CustomOutboundFmt`, WireGuard `.conf` import | Out of scope; no-op                                                                                                                                       |
+| Storage, subscription, UI, routing, Android, formatting, comments       | Out of scope; no-op                                                                                                                                       |
+| Ambiguous or conflicts with the Xray schema                             | No-op; list under **Needs human review** with the exact quote                                                                                             |
 
 ## Implementation rules
 
@@ -128,7 +128,7 @@ The action uses your final response for the PR. Start with the exact title on th
 
 - [applied] `V2rayNG/.../fmt/Hysteria2Fmt.kt` → `src/link/hysteria2.ts`
 - [no-op] `V2rayNG/.../fmt/V2rayNFmt.kt` — subscription-group format, out of scope
-- [not ported] `V2rayNG/.../fmt/MasqueFmt.kt` — not listed as ported in `.github/v2rayng-port.md`
+- [not ported] `V2rayNG/.../fmt/CustomFmt.kt` — raw JSON config import, out of scope
 - [needs review] `V2rayNG/...` — exact quote and why
 
 ## Ported behavior
