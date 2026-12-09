@@ -11,14 +11,13 @@
 
 import type z from "zod";
 import type { outbound } from "../schema/outbounds/outbounds.ts";
-import type { inbound } from "../schema/inbounds/inbounds.ts";
+import type { InboundLike } from "./inboundLike.ts";
 
 import { fixUrl, decodeBase64, decodeComponent } from "./base.ts";
 import { protocolMap } from "./linkMap.ts";
 import { applyProtocolFields, buildProtocolLink } from "./protocolUtils.ts";
 
 type Outbound = z.infer<typeof outbound>;
-type Inbound = z.infer<typeof inbound>;
 
 const proto = protocolMap.socks!;
 
@@ -82,7 +81,7 @@ export function parseSocks(link: string): Outbound {
  * generateSocks
  * ------------------------------------------------------------------ */
 
-export function generateSocks(inbound: Inbound): string {
+export function generateSocks(inbound: InboundLike): string {
   if (inbound.protocol !== "socks" && inbound.protocol !== "mixed")
     throw new Error(`Expected socks inbound, got ${inbound.protocol}`);
 

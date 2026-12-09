@@ -50,6 +50,9 @@
       "types": "./dist/link/hysteria2.d.ts",
       "default": "./dist/link/hysteria2.js"
     },
+    "./link.wasm": {
+      "default": "./dist/link.wasm"
+    },
     "./schema.json": {
       "default": "./dist/schema.json"
     },
@@ -70,12 +73,13 @@
   },
   "scripts": {
     "build": "tsdown",
+    "wasm": "node build-tools/build-wasm.mjs",
     "dev": "tsdown --watch",
     "dev:test": "vitest dev",
     "fmt": "automd && oxlint . --fix && oxfmt .",
     "lint": "oxlint . && oxfmt --check .",
     "prepack": "pnpm build",
-    "release": "pnpm test && pnpm build && changelogen --release && npm publish && git push --follow-tags",
+    "release": "pnpm test && changelogen --release && npm publish && git push --follow-tags",
     "test": "pnpm lint && pnpm typecheck && vitest run --coverage",
     "typecheck": "tsgo --noEmit --skipLibCheck",
     "bump": "pnpm version patch"
@@ -86,12 +90,14 @@
   "devDependencies": {
     "@babel/parser": "^7.29.3",
     "@babel/traverse": "^7.29.0",
+    "@scriptc/runtime-wasm32-wasi": "0.5.2",
     "@types/babel__traverse": "^7.28.0",
     "@types/node": "latest",
     "@typescript/native-preview": "latest",
     "@vitest/coverage-v8": "latest",
     "acorn": "^8.16.0",
     "automd": "latest",
+    "binaryen": "132.0.0",
     "changelogen": "latest",
     "confbox": "^0.2.4",
     "magic-string": "^0.30.21",
@@ -99,6 +105,7 @@
     "oxlint": "latest",
     "publint": "^0.3.21",
     "rolldown": "^1.0.1",
+    "scriptc": "0.5.2",
     "tsdown": "^0.22.1",
     "typescript": "latest",
     "unplugin-raw": "^0.7.0",

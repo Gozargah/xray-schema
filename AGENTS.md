@@ -58,6 +58,7 @@ Integrate the Xray <protocol> inbound/outbound docs into <path>. Follow library 
 - Link handling supports two modes:
   - `strict-doc`: documented-safe behavior only, with `Documentation does not mention` for unsupported cases.
   - `best-effort`: pragmatic compatibility for common VMess/SS style links.
+- The link parser/generator also builds as a WASI WebAssembly reactor as part of `pnpm build` (or standalone with `pnpm wasm`) from `src/link/wasm/entry.ts` and `src/link/wasm/profile.json`, optimized with `wasm-opt`. It exports JSON-in/JSON-out `xray_link_parse` and `xray_link_generate` and is published as `@gozargah/xray-schema/link.wasm`; see `src/link/wasm/README.md` and the Go/wazero example in `examples/go-link-wasm`.
 - Tests in `test/index.test.ts` cover validation and conversion behavior.
 - Transport documentation uses raw-imported markdown fragments under `src/**`.
 - Verification status: `pnpm test` passes.

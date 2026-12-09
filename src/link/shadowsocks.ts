@@ -13,7 +13,7 @@
 
 import type z from "zod";
 import type { outbound } from "../schema/outbounds/outbounds.ts";
-import type { inbound } from "../schema/inbounds/inbounds.ts";
+import type { InboundLike } from "./inboundLike.ts";
 
 import { fixUrl, parseQueryString, decodeBase64, decodeComponent } from "./base.ts";
 import { buildStreamSettings, type QueryParams } from "./streamSettings.ts";
@@ -21,7 +21,6 @@ import { protocolMap } from "./linkMap.ts";
 import { applyProtocolFields, buildProtocolLink } from "./protocolUtils.ts";
 
 type Outbound = z.infer<typeof outbound>;
-type Inbound = z.infer<typeof inbound>;
 
 const proto = protocolMap.shadowsocks!;
 
@@ -163,7 +162,7 @@ function parseLegacy(link: string): Outbound | null {
  * generateShadowsocks
  * ------------------------------------------------------------------ */
 
-export function generateShadowsocks(inbound: Inbound): string {
+export function generateShadowsocks(inbound: InboundLike): string {
   if (inbound.protocol !== "shadowsocks")
     throw new Error(`Expected shadowsocks inbound, got ${inbound.protocol}`);
   return buildProtocolLink(proto, inbound as Record<string, any>);

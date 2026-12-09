@@ -1,0 +1,25 @@
+{
+  "profile_format": 1,
+  "name": "xray-link",
+  "entry": "entry.ts",
+  "emission": "llvm",
+  "abi": {
+    "prefix": "xray_link_",
+    "init_symbol": "xray_link_init",
+    "sink_register_symbol": "xray_link_sink"
+  },
+  "exports": [
+    {
+      "export": "parseLink",
+      "symbol": "xray_link_parse",
+      "params": ["string"],
+      "returns": "string"
+    },
+    {
+      "export": "generateLink",
+      "symbol": "xray_link_generate",
+      "params": ["string"],
+      "returns": "string"
+    }
+  ]
+}

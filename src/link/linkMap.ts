@@ -29,15 +29,16 @@ const splitComma = (v: string): string[] =>
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-const joinComma = (v: any[]): string => (Array.isArray(v) ? v.join(",") : String(v));
-const parseJSON = (v: string): any => {
+const joinComma = (v: unknown): string =>
+  Array.isArray(v) ? (v as unknown[]).map((x) => String(x)).join(",") : String(v);
+const parseJSON = (v: string): unknown => {
   try {
     return JSON.parse(v);
   } catch {
     return undefined;
   }
 };
-const stringifyJSON = (v: any): string | undefined => {
+const stringifyJSON = (v: unknown): string | undefined => {
   try {
     return JSON.stringify(v);
   } catch {
@@ -46,7 +47,7 @@ const stringifyJSON = (v: any): string | undefined => {
 };
 const kcpHeader = (v: string): string => (v === "wechat-video" ? "wechat" : v);
 const toMultiMode = (v: string): boolean => v === "multi";
-const fromMultiMode = (v: any): string | undefined => (v ? "multi" : undefined);
+const fromMultiMode = (v: unknown): string | undefined => (v ? "multi" : undefined);
 
 export const transforms = {
   toBool,
@@ -129,7 +130,7 @@ export interface SerializeCtx {
 
 /* ── Security (tls / reality) ──────────────────────────────────── */
 
-export const securityMap = {
+export const securityMap: Record<string, FieldsNode> = {
   tls: {
     settingsKey: "tlsSettings",
     fields: {
@@ -153,7 +154,7 @@ export const securityMap = {
       pqv: "mldsa65Verify",
     },
   },
-} as const satisfies Record<string, FieldsNode>;
+};
 
 /* ── Transport (per network) ───────────────────────────────────── */
 
@@ -321,7 +322,7 @@ export const transportMap: Record<string, FieldsNode> = {
         const headerType = q["headerType"];
         const host = q["host"];
         const seed = q["seed"];
-        const udp: any[] = [];
+        const udp: { type: string; settings: { header: string; value: string } }[] = [];
 
         if (headerType && headerType !== "none") {
           udp.push({
@@ -377,7 +378,7 @@ export const transportMap: Record<string, FieldsNode> = {
         const mport = q["mport"];
         const mportHopInt = q["mportHopInt"];
 
-        const udp: any[] = [];
+        const udp: { type: string; settings: Record<string, string> }[] = [];
         if (obfsPassword) {
           udp.push({
             type: "salamander",

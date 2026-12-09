@@ -24,6 +24,10 @@ jobs:
           node-version: "24"
           package-manager-cache: false
 
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
       - run: pnpm i
 
       # build library

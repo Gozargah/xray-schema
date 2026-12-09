@@ -14,7 +14,7 @@
 
 import type z from "zod";
 import type { outbound } from "../schema/outbounds/outbounds.ts";
-import type { inbound } from "../schema/inbounds/inbounds.ts";
+import type { InboundLike } from "./inboundLike.ts";
 
 import {
   fixUrl,
@@ -28,7 +28,15 @@ import { protocolMap } from "./linkMap.ts";
 import { applyProtocolFields, prepareQueryParams } from "./protocolUtils.ts";
 
 type Outbound = z.infer<typeof outbound>;
-type Inbound = z.infer<typeof inbound>;
+
+interface HysteriaSettings {
+  address?: string;
+  port?: number;
+}
+
+interface HysteriaStreamSettings {
+  hysteriaSettings?: { auth?: string };
+}
 
 const proto = protocolMap.hysteria2!;
 
@@ -83,17 +91,18 @@ export function parseHysteria2(link: string): Outbound {
  * generateHysteria2
  * ------------------------------------------------------------------ */
 
-export function generateHysteria2(inbound: Inbound): string {
+export function generateHysteria2(inbound: InboundLike): string {
   if (inbound.protocol !== "hysteria")
     throw new Error(`Expected hysteria inbound, got ${inbound.protocol}`);
 
-  const settings = inbound.settings as any;
+  const settings = inbound.settings as unknown as HysteriaSettings;
   const address = settings?.address || inbound.listen || "0.0.0.0";
   const port = settings?.port || inbound.port;
   if (!port) throw new Error("Hysteria inbound is missing port");
 
   // Read auth from streamSettings
-  const auth = (inbound.streamSettings as any)?.hysteriaSettings?.auth;
+  const auth = (inbound.streamSettings as unknown as HysteriaStreamSettings | undefined)
+    ?.hysteriaSettings?.auth;
   if (!auth) throw new Error("Hysteria inbound has no auth password");
 
   // Flatten streamSettings → query params

@@ -10,7 +10,7 @@
 
 import type z from "zod";
 import type { outbound } from "../schema/outbounds/outbounds.ts";
-import type { inbound } from "../schema/inbounds/inbounds.ts";
+import type { InboundLike } from "./inboundLike.ts";
 
 import { fixUrl, parseQueryString, decodeComponent } from "./base.ts";
 import { buildStreamSettings } from "./streamSettings.ts";
@@ -18,7 +18,6 @@ import { protocolMap } from "./linkMap.ts";
 import { applyProtocolFields, buildProtocolLink } from "./protocolUtils.ts";
 
 type Outbound = z.infer<typeof outbound>;
-type Inbound = z.infer<typeof inbound>;
 
 const proto = protocolMap.vless!;
 
@@ -60,7 +59,7 @@ export function parseVless(link: string): Outbound {
  * generateVless
  * ------------------------------------------------------------------ */
 
-export function generateVless(inbound: Inbound): string {
+export function generateVless(inbound: InboundLike): string {
   if (inbound.protocol !== "vless")
     throw new Error(`Expected vless inbound, got ${inbound.protocol}`);
 

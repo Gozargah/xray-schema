@@ -15,7 +15,7 @@
 
 import type z from "zod";
 import type { outbound } from "../schema/outbounds/outbounds.ts";
-import type { inbound } from "../schema/inbounds/inbounds.ts";
+import type { InboundLike } from "./inboundLike.ts";
 
 import { fixUrl, parseQueryString, decodeBase64, encodeBase64, decodeComponent } from "./base.ts";
 import { buildStreamSettings, flattenStreamSettings, type QueryParams } from "./streamSettings.ts";
@@ -23,7 +23,19 @@ import { protocolMap } from "./linkMap.ts";
 import { applyProtocolFields } from "./protocolUtils.ts";
 
 type Outbound = z.infer<typeof outbound>;
-type Inbound = z.infer<typeof inbound>;
+
+interface VmessCredential {
+  id?: string;
+}
+
+interface VmessSettings {
+  clients?: VmessCredential[];
+  users?: VmessCredential[];
+  id?: string;
+  security?: string;
+  address?: string;
+  port?: number;
+}
 
 const proto = protocolMap.vmess!;
 const DEFAULT_SECURITY = "auto";
@@ -153,26 +165,27 @@ function reverseAlias(aliases: Record<string, string>, linkParam: string): strin
  * generateVmess
  * ------------------------------------------------------------------ */
 
-export function generateVmess(inbound: Inbound): string {
+export function generateVmess(inbound: InboundLike): string {
   if (inbound.protocol !== "vmess")
     throw new Error(`Expected vmess inbound, got ${inbound.protocol}`);
 
-  const settings = inbound.settings as any;
+  const settings = inbound.settings as unknown as VmessSettings;
 
   // Extract credential (same logic as protocolUtils.extractCredential)
   let id: string;
   let security = DEFAULT_SECURITY;
 
   if (settings.clients?.[0]) {
-    id = settings.clients[0].id;
+    id = settings.clients[0].id || "";
   } else if (settings.users?.[0]) {
-    id = settings.users[0].id;
+    id = settings.users[0].id || "";
   } else if (settings.id) {
     id = settings.id;
     security = settings.security || DEFAULT_SECURITY;
   } else {
     throw new Error("VMess inbound has no client/user id");
   }
+  if (!id) throw new Error("VMess inbound has no client/user id");
 
   const address = settings.address || inbound.listen || "0.0.0.0";
   const port = settings.port || inbound.port;

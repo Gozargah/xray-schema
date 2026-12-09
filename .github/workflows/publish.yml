@@ -21,8 +21,11 @@ jobs:
           registry-url: "https://registry.npmjs.org"
           node-version: "24"
           package-manager-cache: false
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: pnpm build
       - run: pnpm vitest
+      # `prepack` (pnpm build) also generates dist/link.wasm before publishing.
       - run: pnpm publish --provenance --no-git-checks --access public

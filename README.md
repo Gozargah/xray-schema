@@ -22,6 +22,7 @@ Ideas:
   - `@gozargah/xray-schema/full` - the full bundle, which includes both the schema and the docs, and also includes default snippets for some protocols/transports. Its JSON schema is compatible with Monaco editor, which allows for autocompletion and validation in the editor.
 
 - Link parser/generator is exported under `@gozargah/xray-schema/link`. to have per protocol import: `@gozargah/xray-schema/link/[protocol]`.
+- The link parser/generator also builds as a WASI WebAssembly module (for Go, Rust, etc.) as part of `pnpm build` (or standalone with `pnpm wasm`), and is published as `@gozargah/xray-schema/link.wasm`. See [src/link/wasm/README.md](src/link/wasm/README.md).
 
 ## Usage
 
@@ -30,6 +31,8 @@ Install the package:
 ```sh
 pnpm i @gozargah/xray-schema
 ```
+
+Building the package also builds the WebAssembly link module, so `pnpm build` requires [zig](https://ziglang.org) on `PATH`.
 
 ## License
 

@@ -1,6 +1,7 @@
 node_modules
 coverage
 dist
+examples/go-link-wasm/link.wasm
 .DS_Store
 .eslintcache
 tsconfig.tsbuildinfo

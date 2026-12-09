@@ -14,7 +14,7 @@
 
 import type z from "zod";
 import type { outbound } from "../schema/outbounds/outbounds.ts";
-import type { inbound } from "../schema/inbounds/inbounds.ts";
+import type { InboundLike } from "./inboundLike.ts";
 
 import {
   fixUrl,
@@ -25,7 +25,20 @@ import {
 } from "./base.ts";
 
 type Outbound = z.infer<typeof outbound>;
-type Inbound = z.infer<typeof inbound>;
+
+interface WireguardPeer {
+  endpoint?: string;
+  publicKey?: string;
+  preSharedKey?: string;
+}
+
+interface WireguardSettings {
+  secretKey?: string;
+  peers?: WireguardPeer[];
+  address?: string[];
+  mtu?: number;
+  reserved?: number[];
+}
 
 const DEFAULT_ADDRESS = "172.16.0.2/32";
 const DEFAULT_MTU = 1420;
@@ -93,11 +106,11 @@ export function parseWireguard(link: string): Outbound {
  * generateWireguard
  * ------------------------------------------------------------------ */
 
-export function generateWireguard(inbound: Inbound): string {
+export function generateWireguard(inbound: InboundLike): string {
   if (inbound.protocol !== "wireguard")
     throw new Error(`Expected wireguard inbound, got ${inbound.protocol}`);
 
-  const settings = inbound.settings as any;
+  const settings = inbound.settings as unknown as WireguardSettings;
   const secretKey = settings.secretKey;
   if (!secretKey) throw new Error("WireGuard inbound has no secretKey");
 

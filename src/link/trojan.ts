@@ -12,7 +12,7 @@
 
 import type z from "zod";
 import type { outbound } from "../schema/outbounds/outbounds.ts";
-import type { inbound } from "../schema/inbounds/inbounds.ts";
+import type { InboundLike } from "./inboundLike.ts";
 
 import { fixUrl, parseQueryString, decodeComponent } from "./base.ts";
 import { buildStreamSettings } from "./streamSettings.ts";
@@ -20,7 +20,6 @@ import { protocolMap } from "./linkMap.ts";
 import { applyProtocolFields, prepareQueryParams, buildProtocolLink } from "./protocolUtils.ts";
 
 type Outbound = z.infer<typeof outbound>;
-type Inbound = z.infer<typeof inbound>;
 
 const proto = protocolMap.trojan!;
 
@@ -71,7 +70,7 @@ export function parseTrojan(link: string): Outbound {
  * generateTrojan
  * ------------------------------------------------------------------ */
 
-export function generateTrojan(inbound: Inbound): string {
+export function generateTrojan(inbound: InboundLike): string {
   if (inbound.protocol !== "trojan")
     throw new Error(`Expected trojan inbound, got ${inbound.protocol}`);
 
