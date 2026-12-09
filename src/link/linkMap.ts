@@ -207,6 +207,23 @@ export const transportMap: Record<string, FieldsNode> = {
       mode: { path: "multiMode", parse: toMultiMode, serialize: fromMultiMode },
     },
   },
+  xdrive: {
+    network: "xdrive",
+    settingsKey: "xdriveSettings",
+  },
+  masque: {
+    network: "masque",
+    settingsKey: "masqueSettings",
+    fields: {
+      host: "host",
+      path: "path",
+      headers: { path: "headers", parse: parseJSON, serialize: stringifyJSON },
+      user: "user",
+      pass: "pass",
+      publickey: "warp.publicKey",
+      address: { path: "warp.address", parse: splitComma, serialize: joinComma },
+    },
+  },
 
   /* Complex: tcp — header.request nesting */
   tcp: {
@@ -362,7 +379,7 @@ export const transportMap: Record<string, FieldsNode> = {
     },
   },
 
-  /* Complex: hysteria — auth + finalmask (salamander / quicParams) */
+  /* Complex: hysteria — auth + finalmask (salamander/gecko + udphop) */
   hysteria: {
     network: "hysteria",
     settingsKey: "hysteriaSettings",
@@ -373,30 +390,37 @@ export const transportMap: Record<string, FieldsNode> = {
           auth: ctx.authPassword || "",
         };
 
+        const obfs = (q["obfs"] || "").toLowerCase();
         const obfsPassword = q["obfs-password"];
+        const minPacketSize = q["minPacketSize"];
+        const maxPacketSize = q["maxPacketSize"];
+        const isGecko = obfs === "gecko" || !!(minPacketSize || maxPacketSize);
+
         const mport = q["mport"];
         const mportHopInt = q["mportHopInt"];
 
         const udp: any[] = [];
         if (obfsPassword) {
+          const maskSettings: Record<string, any> = { password: obfsPassword };
+          if (isGecko) {
+            maskSettings.packetSize = `${minPacketSize || "512"}-${maxPacketSize || "1200"}`;
+          }
+          udp.push({ type: "salamander", settings: maskSettings });
+        }
+        if (mport) {
           udp.push({
-            type: "salamander",
-            settings: { password: obfsPassword },
+            type: "udphop",
+            settings: {
+              mode: "intervallocal,intervalremote",
+              interval: resolveHopInterval(mportHopInt),
+              remotePorts: mport,
+            },
           });
         }
 
-        const quicParams: Record<string, any> = {};
-        if (mport) {
-          quicParams.udpHop = { ports: mport, interval: resolveHopInterval(mportHopInt) };
-        }
-
-        const finalmask: Record<string, any> = {};
-        if (udp.length > 0) finalmask.udp = udp;
-        if (Object.keys(quicParams).length > 0) finalmask.quicParams = quicParams;
-
         return {
           settings,
-          finalmask: Object.keys(finalmask).length > 0 ? finalmask : undefined,
+          finalmask: udp.length > 0 ? { udp } : undefined,
         };
       },
       serialize: (_settings, ss) => {
@@ -406,13 +430,29 @@ export const transportMap: Record<string, FieldsNode> = {
           for (const entry of fm.udp) {
             if (entry?.type === "salamander" && entry.settings?.password) {
               q["obfs-password"] = entry.settings.password;
+              const packetSize = entry.settings.packetSize;
+              if (packetSize) {
+                q["obfs"] = "gecko";
+                const [min, max] = String(packetSize).split("-");
+                if (min) q["minPacketSize"] = min;
+                if (max) q["maxPacketSize"] = max;
+              } else {
+                q["obfs"] = "salamander";
+              }
+            } else if (entry?.type === "udphop" && entry.settings) {
+              if (entry.settings.remotePorts) q["mport"] = entry.settings.remotePorts;
+              if (entry.settings.interval != null) {
+                q["mportHopInt"] = String(entry.settings.interval);
+              }
             }
           }
         }
-        if (fm?.quicParams?.udpHop) {
+        // Backward compatibility: older outbounds encode hopping in quicParams.
+        if (!q["mport"] && fm?.quicParams?.udpHop) {
           if (fm.quicParams.udpHop.ports) q["mport"] = fm.quicParams.udpHop.ports;
-          if (fm.quicParams.udpHop.interval != null)
+          if (fm.quicParams.udpHop.interval != null) {
             q["mportHopInt"] = String(fm.quicParams.udpHop.interval);
+          }
         }
         return q;
       },
@@ -510,6 +550,10 @@ export const protocolMap: Record<string, ProtocolNode> = {
     protocolName: "hysteria",
     credential: { from: "username", to: "streamSettings.hysteriaSettings.auth" },
     forced: { type: "hysteria", security: "tls", alpn: "h3" },
+  },
+  masque: {
+    scheme: "masque",
+    forced: { type: "masque", security: "tls" },
   },
   shadowsocks: {
     scheme: "ss",

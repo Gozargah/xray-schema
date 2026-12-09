@@ -19,31 +19,35 @@ not re-ported.
 
 ## Source map
 
-| v2rayNG (`master`)                                                    | This library                                                                  | Notes                                                             |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `V2rayNG/app/src/main/java/com/v2ray/ang/fmt/FmtBase.kt`              | `src/link/base.ts`, `src/link/streamSettings.ts`, `src/link/protocolUtils.ts` | Query parsing/encoding, URI assembly, stream-settings mapping     |
-| `.../fmt/VlessFmt.kt`                                                 | `src/link/vless.ts`, `protocolMap.vless` in `src/link/linkMap.ts`             |                                                                   |
-| `.../fmt/VmessFmt.kt`                                                 | `src/link/vmess.ts`                                                           | Legacy Base64 JSON and standard URI formats                       |
-| `.../fmt/TrojanFmt.kt`                                                | `src/link/trojan.ts`, `protocolMap.trojan`                                    |                                                                   |
-| `.../fmt/ShadowsocksFmt.kt`                                           | `src/link/shadowsocks.ts`, `protocolMap.shadowsocks`                          | SIP002 and legacy formats                                         |
-| `.../fmt/SocksFmt.kt`                                                 | `src/link/socks.ts`, `protocolMap.socks`                                      |                                                                   |
-| `.../fmt/WireguardFmt.kt`                                             | `src/link/wireguard.ts`, `protocolMap.wireguard`                              | URI form only                                                     |
-| `.../fmt/Hysteria2Fmt.kt`                                             | `src/link/hysteria2.ts`, `protocolMap.hysteria2`                              |                                                                   |
-| `.../fmt/MasqueFmt.kt`                                                | not ported                                                                    | Xray has a `masque` schema; link support is still missing         |
-| `.../fmt/V2rayNFmt.kt`                                                | not ported                                                                    | `v2rayn://` subscription-group format                             |
-| `.../fmt/CustomFmt.kt`, `.../fmt/CustomOutboundFmt.kt`                | not ported                                                                    | Raw JSON config import                                            |
-| `.../util/Utils.kt`                                                   | `src/link/base.ts`                                                            | Only the Base64/URI/IPv6 helpers used by the formatters           |
-| `.../util/HttpUtil.kt`                                                | `src/link/base.ts`                                                            | `toIdnDomain` equivalent                                          |
-| `.../dto/entities/ProfileItem.kt`                                     | field semantics only                                                          | v2rayNG's UI/storage model; this library targets an Xray outbound |
-| `.../dto/VmessQRCode.kt`                                              | `src/link/vmess.ts`                                                           | Legacy VMess JSON payload                                         |
-| `.../dto/V2rayConfig.kt`                                              | `src/schema/outbounds/**`                                                     |                                                                   |
-| `.../enums/NetworkType.kt`, `.../enums/EConfigType.kt`                | `transportMap`, `parseLink.ts`, `generateLink.ts`                             | Network aliases and scheme dispatch                               |
-| `.../AppConfig.kt` (scheme constants)                                 | `src/link/parseLink.ts`, `src/link/generateLink.ts`                           | `vmess://`, `vless://`, `hy2://`, …                               |
-| `.../handler/AngConfigManager.kt` (`configFmtParsers`, `parseConfig`) | `parseLink.ts`, `generateLink.ts`                                             | Dispatch only; storage/UI logic is out of scope                   |
-| `.../core/CoreOutboundBuilder.kt`                                     | `src/link/linkMap.ts`, `src/link/streamSettings.ts`                           | JSON paths for transport/security settings                        |
-| `V2rayNG/app/src/test/java/com/v2ray/ang/fmt/*`                       | `test/links/*.test.ts`                                                        | Port applicable JUnit vectors when upstream changes them          |
+| v2rayNG (`master`)                                                    | This library                                                                  | Notes                                                              |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `V2rayNG/app/src/main/java/com/v2ray/ang/fmt/FmtBase.kt`              | `src/link/base.ts`, `src/link/streamSettings.ts`, `src/link/protocolUtils.ts` | Query parsing/encoding, URI assembly, stream-settings mapping      |
+| `.../fmt/VlessFmt.kt`                                                 | `src/link/vless.ts`, `protocolMap.vless` in `src/link/linkMap.ts`             |                                                                    |
+| `.../fmt/VmessFmt.kt`                                                 | `src/link/vmess.ts`                                                           | Legacy Base64 JSON and standard URI formats                        |
+| `.../fmt/TrojanFmt.kt`                                                | `src/link/trojan.ts`, `protocolMap.trojan`                                    |                                                                    |
+| `.../fmt/ShadowsocksFmt.kt`                                           | `src/link/shadowsocks.ts`, `protocolMap.shadowsocks`                          | SIP002 and legacy formats                                          |
+| `.../fmt/SocksFmt.kt`                                                 | `src/link/socks.ts`, `protocolMap.socks`                                      |                                                                    |
+| `.../fmt/WireguardFmt.kt`                                             | `src/link/wireguard.ts`, `protocolMap.wireguard`                              | URI form only                                                      |
+| `.../fmt/Hysteria2Fmt.kt`                                             | `src/link/hysteria2.ts`, `protocolMap.hysteria2`                              |                                                                    |
+| `.../fmt/MasqueFmt.kt`                                                | `src/link/masque.ts`, `protocolMap.masque`, `transportMap.masque`             | `masque://` parse/generate; WARP keys map to `masqueSettings.warp` |
+| `.../fmt/V2rayNFmt.kt`                                                | not ported                                                                    | `v2rayn://` subscription-group format                              |
+| `.../fmt/CustomFmt.kt`, `.../fmt/CustomOutboundFmt.kt`                | not ported                                                                    | Raw JSON config import                                             |
+| `.../util/Utils.kt`                                                   | `src/link/base.ts`                                                            | Only the Base64/URI/IPv6 helpers used by the formatters            |
+| `.../util/HttpUtil.kt`                                                | `src/link/base.ts`                                                            | `toIdnDomain` equivalent                                           |
+| `.../dto/entities/ProfileItem.kt`                                     | field semantics only                                                          | v2rayNG's UI/storage model; this library targets an Xray outbound  |
+| `.../dto/VmessQRCode.kt`                                              | `src/link/vmess.ts`                                                           | Legacy VMess JSON payload                                          |
+| `.../dto/V2rayConfig.kt`                                              | `src/schema/outbounds/**`                                                     |                                                                    |
+| `.../enums/NetworkType.kt`, `.../enums/EConfigType.kt`                | `transportMap`, `parseLink.ts`, `generateLink.ts`                             | Network aliases and scheme dispatch                                |
+| `.../AppConfig.kt` (scheme constants)                                 | `src/link/parseLink.ts`, `src/link/generateLink.ts`                           | `vmess://`, `vless://`, `hy2://`, …                                |
+| `.../handler/AngConfigManager.kt` (`configFmtParsers`, `parseConfig`) | `parseLink.ts`, `generateLink.ts`                                             | Dispatch only; storage/UI logic is out of scope                    |
+| `.../core/CoreOutboundBuilder.kt`                                     | `src/link/linkMap.ts`, `src/link/streamSettings.ts`                           | JSON paths for transport/security settings                         |
+| `V2rayNG/app/src/test/java/com/v2ray/ang/fmt/*`                       | `test/links/*.test.ts`                                                        | Port applicable JUnit vectors when upstream changes them           |
 
 ## Porting contract
+
+The source map below is descriptive, not a scope gate. If upstream adds a link
+protocol that Xray supports, the sync adds it and updates this table; a “not
+ported” row is not a permanent exclusion.
 
 Port **wire behavior**, not Kotlin structure:
 

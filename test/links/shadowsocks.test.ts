@@ -114,6 +114,17 @@ describe("shadowsocks plugin obfs", () => {
     expect(ob.streamSettings?.tcpSettings?.header?.request?.headers?.Host).toEqual(["www.example.com"]);
     expect(ob.streamSettings?.tcpSettings?.header?.request?.path).toEqual(["/api"]);
   });
+
+  it("parses an unencoded obfs plugin string", () => {
+    const ob: any = parseShadowsocks(
+      "ss://aes-256-gcm:mypassword@example.com:8388/?plugin=obfs-local;obfs=http;obfs-host=cdn.example.com#Obfs",
+    );
+    expect(ob.streamSettings?.network).toBe("tcp");
+    expect(ob.streamSettings?.tcpSettings?.header?.type).toBe("http");
+    expect(ob.streamSettings?.tcpSettings?.header?.request?.headers?.Host).toEqual([
+      "cdn.example.com",
+    ]);
+  });
 });
 
 /* ------------------------------------------------------------------ *

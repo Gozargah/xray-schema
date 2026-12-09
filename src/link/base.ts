@@ -42,18 +42,21 @@ export function encodeBase64(input: string): string {
 /**
  * Parse a raw query string (`a=1&b=2`) into a record, URL-decoding values.
  *
- * Mirrors `FmtBase.getQueryParam` which splits on `&` then `=`.
+ * Mirrors `FmtBase.getQueryParam`: split on `&`, split each pair on the first
+ * `=` only (values may contain `=`), and skip pairs without a value. Values
+ * follow RFC 3986 / `encodeURIComponent` semantics, so `+` stays a literal
+ * plus rather than becoming a space.
  * Returns an empty object for an empty/undefined input.
  */
 export function parseQueryString(raw: string | null | undefined): Record<string, string> {
   const out: Record<string, string> = {};
   if (!raw) return out;
   for (const pair of raw.split("&")) {
-    if (!pair) continue;
     const eq = pair.indexOf("=");
-    const k = eq === -1 ? pair : pair.slice(0, eq);
-    const v = eq === -1 ? "" : pair.slice(eq + 1);
-    out[decodeURIComponent(k)] = decodeURIComponent(v.replace(/\+/g, "%20"));
+    if (eq === -1) continue;
+    const k = pair.slice(0, eq);
+    const v = pair.slice(eq + 1);
+    out[decodeURIComponent(k)] = decodeURIComponent(v);
   }
   return out;
 }
@@ -102,10 +105,13 @@ export function encodeComponent(s: string): string {
 
 /**
  * Decode a URI component, matching `Utils.decodeURIComponent`.
+ *
+ * `+` is a literal plus (RFC 3986 / `encodeURIComponent` semantics), not a
+ * space, matching v2rayNG.
  */
 export function decodeComponent(s: string): string {
   try {
-    return decodeURIComponent(s.replace(/\+/g, "%20"));
+    return decodeURIComponent(s);
   } catch {
     return s;
   }

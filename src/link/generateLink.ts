@@ -50,6 +50,10 @@ export async function generateLink(inbound: Inbound): Promise<string> {
       const { generateHysteria2 } = await import("./hysteria2.ts");
       return generateHysteria2(inbound);
     }
+    case "masque": {
+      const { generateMasque } = await import("./masque.ts");
+      return generateMasque(inbound);
+    }
     default:
       throw new Error(`Cannot generate link for protocol: ${proto}`);
   }
