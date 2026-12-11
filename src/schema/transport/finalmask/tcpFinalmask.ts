@@ -13,6 +13,8 @@ import delayDescription from "./delay.md?raw";
 import filterDescription from "./filter.md?raw";
 import allowedSourceIPsDescription from "./allowedSourceIPs.md?raw";
 import blockedSourceIPsDescription from "./blockedSourceIPs.md?raw";
+import proxyProtocolDescription from "./proxyProtocol.md?raw";
+import proxyProtocolVersionDescription from "./proxyProtocolVersion.md?raw";
 
 const tcpHeaderCustom = z
   .object({
@@ -31,6 +33,25 @@ const tcpHeaderCustom = z
   })
   .meta({
     markdownDescription: headerCustomTcpDescription,
+  });
+
+const tcpProxyProtocol = z
+  .object({
+    type: z.literal("proxy-protocol").meta({
+      markdownDescription: tcpTypeDescription,
+    }),
+    settings: z
+      .object({
+        version: z.literal(1).or(z.literal(2)).default(2).optional().meta({
+          markdownDescription: proxyProtocolVersionDescription,
+        }),
+      })
+      .meta({
+        markdownDescription: proxyProtocolDescription,
+      }),
+  })
+  .meta({
+    markdownDescription: proxyProtocolDescription,
   });
 
 const tcpFragment = z
@@ -109,7 +130,15 @@ const tcpFilter = z
   });
 
 export const tcpFinalmask = z
-  .array(z.discriminatedUnion("type", [tcpHeaderCustom, tcpFragment, sudoku, tcpFilter]))
+  .array(
+    z.discriminatedUnion("type", [
+      tcpHeaderCustom,
+      tcpProxyProtocol,
+      tcpFragment,
+      sudoku,
+      tcpFilter,
+    ]),
+  )
   .meta({
     markdownDescription: tcpFinalmaskDescription,
   });
