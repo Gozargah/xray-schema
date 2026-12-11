@@ -1,3 +1,7 @@
+### WARNING
+
+`finalRules` is deprecated. Use `firewall` instead.
+
 Matches Freedom final outbound rules in order, and allows or blocks connection targets.
 
 Compared with blocking in `routing`, `finalRules` applies at Freedom's final outbound stage, both before and after dialing. UDP is also checked packet by packet during send and receive, making enforcement stricter and more thorough. Each rule match takes about 50-150 ns, so performance is not a concern.

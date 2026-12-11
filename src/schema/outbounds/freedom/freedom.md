@@ -2,6 +2,6 @@ Freedom is a direct outbound protocol and usually the final endpoint for traffic
 
 ### WARNING
 
-This outbound has a default safety policy in server-side and reverse-proxy scenarios, which may block some targets. See `finalRules` below for how to allow them.
+This outbound has a default safety policy in server-side and reverse-proxy scenarios, which may block some targets. See `firewall` below for how to allow them.
 
 [Documentation ↗](https://xtls.github.io/en/config/outbounds/freedom.html)

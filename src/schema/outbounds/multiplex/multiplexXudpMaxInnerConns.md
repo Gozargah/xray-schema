@@ -1,0 +1,1 @@
+Same as `maxInnerConns`, but for the dedicated XUDP pool. The default value of `0` disables this pool. In that case, UDP shares Mux connections with TCP if Mux is enabled. Otherwise, Xray handles UDP traffic as usual.
