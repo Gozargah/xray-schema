@@ -9,13 +9,20 @@ import freedomUserLevelDescription from "./freedomUserLevel.md?raw";
 import freedomFragmentDescription from "./freedomFragment.md?raw";
 import freedomNoisesDescription from "./freedomNoises.md?raw";
 import freedomProxyProtocolDescription from "./freedomProxyProtocol.md?raw";
+import freedomFirewallDescription from "./freedomFirewall.md?raw";
 import freedomFinalRulesDescription from "./freedomFinalRules.md?raw";
 import freedomFinalRuleDescription from "./freedomFinalRule.md?raw";
+import freedomFirewallRuleDescription from "./freedomFirewallRule.md?raw";
 import freedomFinalRuleActionDescription from "./freedomFinalRuleAction.md?raw";
 import freedomFinalRuleNetworkDescription from "./freedomFinalRuleNetwork.md?raw";
 import freedomFinalRulePortDescription from "./freedomFinalRulePort.md?raw";
 import freedomFinalRuleIpDescription from "./freedomFinalRuleIp.md?raw";
 import freedomFinalRuleBlockDelayDescription from "./freedomFinalRuleBlockDelay.md?raw";
+import freedomFinalRuleDelayDescription from "./freedomFinalRuleDelay.md?raw";
+import freedomFinalRuleLogLevelDescription from "./freedomFinalRuleLogLevel.md?raw";
+import freedomFinalRuleReplyDescription from "./freedomFinalRuleReply.md?raw";
+import freedomFinalRuleReplyTypeDescription from "./freedomFinalRuleReplyType.md?raw";
+import freedomFinalRuleReplyCustomResponseDataDescription from "./freedomFinalRuleReplyCustomResponseData.md?raw";
 import freedomNoisePacketDescription from "./freedomNoisePacket.md?raw";
 
 const fragment = z
@@ -54,6 +61,15 @@ const noise = z.object({
   }),
 });
 
+const reply = z.object({
+  type: z.enum(["none", "http", "custom"]).default("none").optional().meta({
+    markdownDescription: freedomFinalRuleReplyTypeDescription,
+  }),
+  customResponseData: z.string().optional().meta({
+    markdownDescription: freedomFinalRuleReplyCustomResponseDataDescription,
+  }),
+});
+
 const finalRule = z
   .object({
     action: z.enum(["allow", "block"]).meta({
@@ -69,11 +85,45 @@ const finalRule = z
       markdownDescription: freedomFinalRuleIpDescription,
     }),
     blockDelay: z.string().optional().meta({
+      deprecated: true,
+      deprecationMessage: "use `delay` instead",
       markdownDescription: freedomFinalRuleBlockDelayDescription,
     }),
   })
   .meta({
     markdownDescription: freedomFinalRuleDescription,
+  });
+
+const firewallRule = z
+  .object({
+    action: z.enum(["allow", "block"]).meta({
+      markdownDescription: freedomFinalRuleActionDescription,
+    }),
+    network: z.enum(["tcp", "udp", "tcp,udp"]).optional().meta({
+      markdownDescription: freedomFinalRuleNetworkDescription,
+    }),
+    port: portLikeSchema.optional().meta({
+      markdownDescription: freedomFinalRulePortDescription,
+    }),
+    ip: z.array(z.string()).optional().meta({
+      markdownDescription: freedomFinalRuleIpDescription,
+    }),
+    delay: z.number().or(z.string()).optional().meta({
+      markdownDescription: freedomFinalRuleDelayDescription,
+    }),
+    logLevel: z
+      .enum(["none", "debug", "info", "warning", "error"])
+      .default("info")
+      .optional()
+      .meta({
+        markdownDescription: freedomFinalRuleLogLevelDescription,
+      }),
+    reply: reply.optional().meta({
+      markdownDescription: freedomFinalRuleReplyDescription,
+    }),
+  })
+  .meta({
+    markdownDescription: freedomFirewallRuleDescription,
   });
 
 export const freedom = outboundSchemaBase
@@ -115,10 +165,18 @@ export const freedom = outboundSchemaBase
           markdownDescription: freedomNoisesDescription,
         }),
         proxyProtocol: z.literal(0).or(z.literal(1)).or(z.literal(2)).default(0).optional().meta({
+          deprecated: true,
+          deprecationMessage:
+            "no longer documented for the freedom outbound; use the finalmask `proxy-protocol` transport instead",
           markdownDescription: freedomProxyProtocolDescription,
         }),
         finalRules: z.array(finalRule).default([]).optional().meta({
+          deprecated: true,
+          deprecationMessage: "use `firewall` instead",
           markdownDescription: freedomFinalRulesDescription,
+        }),
+        firewall: z.array(firewallRule).optional().meta({
+          markdownDescription: freedomFirewallDescription,
         }),
       })
       .optional()

@@ -1,0 +1,3 @@
+- `none` (default) sends no reply.
+- `http` returns HTTP 403 Forbidden.
+- `custom` sends the bytes decoded from `customResponseData`.
