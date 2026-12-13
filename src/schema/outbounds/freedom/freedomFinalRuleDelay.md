@@ -1,0 +1,1 @@
+How long Freedom discards incoming data before closing a blocked connection, in seconds. Use a fixed value such as `30` or a range such as `"30-90"` (the default, chosen at random). Set `0` to skip the delay.
